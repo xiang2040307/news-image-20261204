@@ -1,113 +1,157 @@
 #!/usr/bin/env python3
-"""Draw the 4 December 2026 world-news infographic (1024x1024 PNG).
+"""One-day news poster for Friday 4 December 2026.
 
-Fresh design for this day only: six verified stories of Friday
-4 December 2026 plus an "Also today" strip. Sources checked against
-the 8to5 morning briefing, Stockbiz, Saachi Baat, iqmia and Nexus
-Europa roundups dated 4 Dec 2026.
+Draws a 1024x1024 PNG: a masthead naming the day, six story cards
+(two columns, three rows) and an "Also today" strip at the bottom.
+The six stories were verified on 4 Dec 2026 against the 8to5 morning
+briefing and the Stockbiz / Saachi Baat / iqmia / Nexus Europa
+roundups of the same day.
 """
 import textwrap
+
 from PIL import Image, ImageDraw, ImageFont
 
-W = H = 1024
-NAVY = (12, 26, 51)
-CARD = (255, 255, 255)
-INK = (15, 23, 42)
-GREY = (88, 98, 116)
-GOLD = (214, 178, 58)
-STRIP = (23, 43, 77)
+PAGE = 1024
+BG = (12, 26, 51)
+PAPER = (255, 255, 255)
+TEXT = (15, 23, 42)
+MUTED = (88, 98, 116)
+ACCENT = (214, 178, 58)
+PANEL = (23, 43, 77)
 
-FD = "/usr/share/fonts/truetype/dejavu/"
-
-
-def f(name, size):
-    return ImageFont.truetype(FD + name, size)
+FONT_DIR = "/usr/share/fonts/truetype/dejavu/"
 
 
-F_TITLE = f("DejaVuSans-Bold.ttf", 62)
-F_DATE = f("DejaVuSans-Bold.ttf", 33)
-F_SIDE = f("DejaVuSans-Bold.ttf", 22)
-F_TAG = f("DejaVuSans-Bold.ttf", 20)
-F_HEAD = f("DejaVuSans-Bold.ttf", 26)
-F_BODY = f("DejaVuSans.ttf", 20)
-F_FOOT = f("DejaVuSans.ttf", 19)
+def load(name, size):
+    return ImageFont.truetype(FONT_DIR + name, size)
 
+
+TITLE_FONT = load("DejaVuSans-Bold.ttf", 60)
+DATE_FONT = load("DejaVuSans-Bold.ttf", 32)
+SIDE_FONT = load("DejaVuSans-Bold.ttf", 22)
+LABEL_FONT = load("DejaVuSans-Bold.ttf", 20)
+HEAD_FONT = load("DejaVuSans-Bold.ttf", 26)
+BODY_FONT = load("DejaVuSans.ttf", 20)
+SMALL_FONT = load("DejaVuSans.ttf", 19)
+
+# tag, accent colour, headline, two-to-three-line summary
 STORIES = [
-    ("VENEZUELA", (24, 80, 146),
-     "Exiled leader comes home",
-     "Edmundo Gonzalez returns after two years in exile; crowds chant "
-     "\"elections now\"."),
-    ("SERBIA", (120, 72, 20),
-     "Ruling party quits the race",
-     "Vucic's party boycotts the 27 December vote, leaving student "
-     "candidate Saicic favourite."),
-    ("UKRAINE", (146, 32, 32),
-     "Drone sinks Russian warship",
-     "Ukraine says sea drones sank the corvette Mercury and damaged a "
-     "cargo ship off Benghazi, Libya."),
-    ("GERMANY", (28, 112, 92),
-     "Berlin summons Moscow's envoy",
-     "Germany summons Russia's ambassador after a drone strike damaged "
-     "its Kyiv embassy and pledges more missiles."),
-    ("GAZA", (96, 58, 140),
-     "500 troops bound for Gaza",
-     "About 500 international troops are to deploy to Gaza within two "
-     "months as a stabilisation force."),
-    ("MARKETS", (150, 96, 10),
-     "Bitcoin's worst day in years",
-     "Bitcoin suffers its sharpest daily sell-off in four years, while "
-     "gold hits $3,756 an ounce."),
+    {
+        "tag": "VENEZUELA",
+        "color": (24, 80, 146),
+        "head": "Exiled leader comes home",
+        "body": "Edmundo Gonzalez returns after two years in exile; "
+                "crowds chant \"elections now\".",
+    },
+    {
+        "tag": "SERBIA",
+        "color": (120, 72, 20),
+        "head": "Ruling party quits the race",
+        "body": "Vucic's party boycotts the 27 December vote, leaving "
+                "student candidate Saicic favourite.",
+    },
+    {
+        "tag": "UKRAINE",
+        "color": (146, 32, 32),
+        "head": "Drone sinks Russian warship",
+        "body": "Ukraine says sea drones sank the corvette Mercury and "
+                "damaged a cargo ship off Benghazi, Libya.",
+    },
+    {
+        "tag": "GERMANY",
+        "color": (28, 112, 92),
+        "head": "Berlin summons Moscow's envoy",
+        "body": "Germany summons Russia's ambassador after a drone "
+                "strike damaged its Kyiv embassy; more missiles "
+                "pledged.",
+    },
+    {
+        "tag": "GAZA",
+        "color": (96, 58, 140),
+        "head": "500 troops bound for Gaza",
+        "body": "About 500 international troops are to deploy to Gaza "
+                "within two months as a stabilisation force.",
+    },
+    {
+        "tag": "MARKETS",
+        "color": (150, 96, 10),
+        "head": "Bitcoin's worst day in years",
+        "body": "Bitcoin suffers its sharpest daily sell-off in four "
+                "years, while gold hits $3,756 an ounce.",
+    },
 ]
 
-ALSO = ("Also today:  Trump signs permitting overhaul, revives Keystone XL  "
-        "\u00b7  Mexico arrests 13 officials in anti-cartel sweep  \u00b7  "
-        "UAE quits the Sudan Quad  \u00b7  Bolton faces sentencing  \u00b7  "
-        "Strongest El Ni\u00f1o on record to peak soon  \u00b7  "
-        "Gaia maps the Milky Way")
+ALSO_TODAY = (
+    "Also today:  Trump signs permitting overhaul, revives Keystone XL  "
+    "\u00b7  Mexico arrests 13 officials  \u00b7  "
+    "UAE quits the Sudan Quad  \u00b7  Bolton faces sentencing  \u00b7  "
+    "Record El Ni\u00f1o to peak soon  \u00b7  "
+    "Gaia maps the Milky Way"
+)
 
-img = Image.new("RGB", (W, H), NAVY)
-d = ImageDraw.Draw(img)
+
+def fit_lines(text, width, limit):
+    """Wrap text to at most `limit` lines of about `width` chars."""
+    return textwrap.wrap(text, width=width)[:limit]
+
+
+def draw_card(draw, x, y, w, h, story):
+    draw.rounded_rectangle([x, y, x + w, y + h], radius=16, fill=PAPER)
+    draw.rectangle([x, y, x + 10, y + h], fill=story["color"])
+    draw.text((x + 28, y + 16), story["tag"], font=LABEL_FONT,
+              fill=story["color"])
+    cursor = y + 46
+    for line in fit_lines(story["head"], 24, 2):
+        draw.text((x + 28, cursor), line, font=HEAD_FONT, fill=TEXT)
+        cursor += 33
+    cursor += 8
+    for line in fit_lines(story["body"], 36, 3):
+        draw.text((x + 28, cursor), line, font=BODY_FONT, fill=MUTED)
+        cursor += 26
+
+
+canvas = Image.new("RGB", (PAGE, PAGE), BG)
+pen = ImageDraw.Draw(canvas)
 
 # ---- masthead ----
-d.text((36, 24), "WORLD NEWS", font=F_TITLE, fill=(255, 255, 255))
-d.text((36, 98), "FRIDAY  \u00b7  4 DECEMBER 2026", font=F_DATE, fill=GOLD)
-d.text((W - 36, 42), "ONE DAY", font=F_SIDE, fill=(255, 255, 255), anchor="ra")
-d.text((W - 36, 74), "IN THE WORLD", font=F_SIDE, fill=(255, 255, 255), anchor="ra")
-d.text((W - 36, 106), "6 STORIES", font=F_SIDE, fill=GOLD, anchor="ra")
-d.rectangle([0, 146, W, 152], fill=GOLD)
+pen.text((36, 26), "WORLD NEWS", font=TITLE_FONT, fill=(255, 255, 255))
+pen.text((36, 100), "FRIDAY  \u00b7  4 DECEMBER 2026", font=DATE_FONT,
+         fill=ACCENT)
+pen.text((PAGE - 36, 44), "ONE DAY", font=SIDE_FONT,
+         fill=(255, 255, 255), anchor="ra")
+pen.text((PAGE - 36, 76), "IN THE WORLD", font=SIDE_FONT,
+         fill=(255, 255, 255), anchor="ra")
+pen.text((PAGE - 36, 108), "6 STORIES", font=SIDE_FONT, fill=ACCENT,
+         anchor="ra")
+pen.rectangle([0, 148, PAGE, 154], fill=ACCENT)
 
-# ---- story cards: 2 columns x 3 rows ----
-GX, GY = 28, 174
-CW, CH, GAP = 474, 210, 18
-for i, (tag, colour, head, body) in enumerate(STORIES):
-    x = GX + (i % 2) * (CW + GAP)
-    y = GY + (i // 2) * (CH + GAP)
-    d.rounded_rectangle([x, y, x + CW, y + CH], radius=14, fill=CARD)
-    d.rectangle([x, y, x + 10, y + CH], fill=colour)
-    d.text((x + 28, y + 15), tag, font=F_TAG, fill=colour)
-    ty = y + 45
-    for ln in textwrap.wrap(head, width=25)[:2]:
-        d.text((x + 28, ty), ln, font=F_HEAD, fill=INK)
-        ty += 33
-    by = ty + 8
-    for ln in textwrap.wrap(body, width=37)[:3]:
-        d.text((x + 28, by), ln, font=F_BODY, fill=GREY)
-        by += 26
+# ---- six story cards ----
+MARGIN, TOP = 28, 176
+CARD_W, CARD_H, GAP = 474, 210, 18
+for index, story in enumerate(STORIES):
+    col, row = index % 2, index // 2
+    cx = MARGIN + col * (CARD_W + GAP)
+    cy = TOP + row * (CARD_H + GAP)
+    draw_card(pen, cx, cy, CARD_W, CARD_H, story)
 
-# ---- also today strip ----
-ay = GY + 3 * CH + 2 * GAP + 14
-d.rounded_rectangle([GX, ay, W - GX, ay + 118], radius=12, fill=STRIP)
-d.text((GX + 24, ay + 12), "ALSO TODAY", font=F_TAG, fill=GOLD)
-by = ay + 42
-for ln in textwrap.wrap(ALSO, width=84)[:3]:
-    d.text((GX + 24, by), ln, font=F_FOOT, fill=(226, 232, 240))
-    by += 24
+# ---- also-today strip ----
+strip_y = TOP + 3 * CARD_H + 2 * GAP + 14
+pen.rounded_rectangle([MARGIN, strip_y, PAGE - MARGIN, strip_y + 118],
+                      radius=12, fill=PANEL)
+pen.text((MARGIN + 24, strip_y + 12), "ALSO TODAY", font=LABEL_FONT,
+         fill=ACCENT)
+cursor = strip_y + 42
+for line in fit_lines(ALSO_TODAY, 82, 3):
+    pen.text((MARGIN + 24, cursor), line, font=SMALL_FONT,
+             fill=(226, 232, 240))
+    cursor += 24
 
 # ---- footer ----
-d.text((36, H - 34), "make.fun  \u00b7  One image, one day of world news.",
-       font=F_FOOT, fill=(148, 163, 184))
-d.text((W - 36, H - 34), "4 DEC 2026", font=F_FOOT,
-       fill=(148, 163, 184), anchor="ra")
+pen.text((36, PAGE - 34),
+         "make.fun  \u00b7  One image, one day of world news.",
+         font=SMALL_FONT, fill=(148, 163, 184))
+pen.text((PAGE - 36, PAGE - 34), "4 DEC 2026", font=SMALL_FONT,
+         fill=(148, 163, 184), anchor="ra")
 
-img.save("entry.png", optimize=True)
-print("wrote entry.png", img.size)
+canvas.save("entry.png", optimize=True)
+print("wrote entry.png", canvas.size)
